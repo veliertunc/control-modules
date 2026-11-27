@@ -51,9 +51,35 @@ Routing is intentionally disabled until connector and custom footprints are fina
 bash scripts/export-docs.sh
 ```
 Run after `build-all.sh`. It writes, per board:
-* `docs/schematics/<board>.pdf`: one-page vector schematic (zoom in; the 24/32-I/O sheets are very wide).
-* `docs/kicad/<board>/<board>.kicad_pro|.kicad_sch|.kicad_pcb`: KiCad project, PCB placed but unrouted.
+* `docs/schematics/<board>.pdf`: multi-page vector schematic, one page per sheet.
+* `docs/kicad/<board>/<board>.kicad_pro|.kicad_sch|.kicad_pcb`: KiCad project with a
+  hierarchical schematic (root sheet + one `.kicad_sch` per sheet), PCB placed but unrouted.
+
+Schematic sheets (`<schematicsheet>` in the board code):
+
+| Board | Sheets |
+|---|---|
+| Slaves | Power · MCU (MCU, EEPROM) · CAN & Connector · Inputs, 2 channels per sheet (4/8/12/16 sheets) |
+| Master | Power · MCU · CAN (3 channels) · RS-232 & Connector · Inputs 1–8 (4 sheets) |
+| Displays | Power · MCU (MCU, EEPROM, address, SPI level shift) · CAN & Connector · Graphics (BT817) · Panel & Backlight |
+
+Power, MCU and connector sheets are A4. Input sheets are ANSI B (11×17″) because
+one input channel is about 11 cm tall at tscircuit's symbol scale.
 * `docs/kicad/3dmodels/`: shared STEP models, referenced as `${KIPRJMOD}/../3dmodels`, so keep the folder structure.
+
+## Firmware (BSP)
+`bsp/` holds a CMake board support package for all 11 boards: one S32K148 platform
+layer, CAN FD / EEPROM / universal-input / supply / RS-232 / display drivers, and
+an example application per family. SDK and driver libraries (CMSIS 6, NXP S32K148
+headers + MCUXpresso drivers from hal_nxp, the BT817 EVE library) are downloaded
+at configure time and wrapped as CMake targets.
+```powershell
+cmake --preset release -S bsp
+```
+```powershell
+cmake --build bsp/build/release
+```
+See [bsp/README.md](bsp/README.md) for layout, safety mechanisms and open items.
 
 ## Documents
 * [docs/SAFETY-CONCEPT.md](docs/SAFETY-CONCEPT.md) — standards, safety mechanisms, safe states, what is still needed for certification.

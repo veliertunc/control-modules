@@ -55,11 +55,15 @@ export const DisplayModule = ({ size, touch }: { size: PanelSize; touch: boolean
 
   return (
     <board layers={4} pcbPack pcbPackGap="1.5mm">
+      <schematicsheet name="Power">
       <PowerInput />
       <Buck id="5V" vout="5V" out={V5} pg={n("PG_5V")} />
       <Buck id="3V3" vout="3V3" out={V33} pg={n("PG_3V3")} />
       <Buck id="5VBL" vout="5V" out={n("V5_BL")} pg={n("PG_5VBL")} />
       <Supervisor />
+      </schematicsheet>
+
+      <schematicsheet name="MCU">
       <McuCore
         pins={{
           PTE5: n("CAN0_TXD"), PTE4: n("CAN0_RXD"), PTA17: n("CAN0_EN"),
@@ -70,8 +74,15 @@ export const DisplayModule = ({ size, touch }: { size: PanelSize; touch: boolean
           PTD6: n("ADDR0"), PTD7: n("ADDR1"),
         }}
       />
-      <CanChannel idx={0} />
       <Eeprom />
+
+      {/* address pins for multi-display systems */}
+      {[0, 1].map((a) => (
+        <group key={a} name={`ADDR${a}_IF`}>
+          {R(`R_ADDR${a}_PU`, "10k", n(`ADDR${a}_PIN`), V5)}
+          {R(`R_ADDR${a}_S`, "10k", n(`ADDR${a}_PIN`), n(`ADDR${a}`))}
+        </group>
+      ))}
 
       {/* -------- level shifting: S32K148 runs at 5 V, BT817 I/O at 3.3 V -------- */}
       <group name="SPI_LEVEL">
@@ -102,8 +113,23 @@ export const DisplayModule = ({ size, touch }: { size: PanelSize; touch: boolean
         {C("C_LS2", "100nF", V5, GND, "0402", "GCM155R71C104KA55D")}
         {R("R_EVEINT", "4.7k", n("EVE3_INT_N"), V33, "0402")}
       </group>
+      </schematicsheet>
+
+      <schematicsheet name="CAN & Connector">
+      <CanChannel idx={0} />
+      <Header
+        name="J1"
+        mpn="Molex MX150 8-pos sealed PCB header (0194xx-series) — select MPN"
+        labels={["KL30", "KL31", "CANH", "CANL", "CAN_TERM", "ADDR0", "ADDR1", "NC"]}
+        connections={{
+          KL30: n("KL30"), KL31: GND, CANH: n("CAN0_H"), CANL: n("CAN0_L"), CAN_TERM: n("CAN0_TERM"),
+          ADDR0: n("ADDR0_PIN"), ADDR1: n("ADDR1_PIN"),
+        }}
+      />
+      </schematicsheet>
 
       {/* ----------------------------- BT817 ----------------------------------- */}
+      <schematicsheet name="Graphics">
       <group name="EVE">
         <BT817
           name="U_EVE1"
@@ -135,7 +161,9 @@ export const DisplayModule = ({ size, touch }: { size: PanelSize; touch: boolean
         {R("R_DISP_PD", "100k", n("LCD_DISP"), GND, "0402")}
         {R("R_PD_PD", "100k", n("EVE3_PD_N"), GND, "0402")}
       </group>
+      </schematicsheet>
 
+      <schematicsheet name="Panel & Backlight">
       {/* ------------------------- panel connector ------------------------------ */}
       <FPC name="J_LCD1" pins={40} mpn="Hirose FH12-40S-0.5SH(55) (or automotive-rated 0.5 mm FPC)" labels={fpcLabels} connections={fpcConn} />
 
@@ -181,24 +209,7 @@ export const DisplayModule = ({ size, touch }: { size: PanelSize; touch: boolean
         {R("R_BL_FB1", "1M", n("BL_A"), n("BL_FB"), "0603")}
         {R("R_BL_FB2", "39k", n("BL_FB"), GND, "0603")}
       </group>
-
-      {/* address pins for multi-display systems */}
-      {[0, 1].map((a) => (
-        <group key={a} name={`ADDR${a}_IF`}>
-          {R(`R_ADDR${a}_PU`, "10k", n(`ADDR${a}_PIN`), V5)}
-          {R(`R_ADDR${a}_S`, "10k", n(`ADDR${a}_PIN`), n(`ADDR${a}`))}
-        </group>
-      ))}
-
-      <Header
-        name="J1"
-        mpn="Molex MX150 8-pos sealed PCB header (0194xx-series) — select MPN"
-        labels={["KL30", "KL31", "CANH", "CANL", "CAN_TERM", "ADDR0", "ADDR1", "NC"]}
-        connections={{
-          KL30: n("KL30"), KL31: GND, CANH: n("CAN0_H"), CANL: n("CAN0_L"), CAN_TERM: n("CAN0_TERM"),
-          ADDR0: n("ADDR0_PIN"), ADDR1: n("ADDR1_PIN"),
-        }}
-      />
+      </schematicsheet>
     </board>
   )
 }

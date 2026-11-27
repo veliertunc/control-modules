@@ -2,7 +2,7 @@
  * Master controller: 3x CAN FD (vehicle / body / implement bus), RS-232,
  * 8 universal inputs, I2C EEPROM, window watchdog, S32K148 (ASIL-B capable).
  */
-import { PowerInput, Buck, Supervisor, McuCore, CanChannel, Eeprom, InputBank, IoHeaders, Header, R, C, GND, V5 } from "../lib/blocks"
+import { PowerInput, Buck, Supervisor, McuCore, CanChannel, Eeprom, InputBank, InputSheets, Header, R, C, GND, V5 } from "../lib/blocks"
 import { TRS3232EQ1 } from "../lib/parts"
 
 const n = (s: string) => `net.${s}`
@@ -11,9 +11,13 @@ export default () => {
   const bank = InputBank(8)
   return (
     <board layers={4} pcbPack pcbPackGap="1.5mm">
+      <schematicsheet name="Power">
       <PowerInput />
       <Buck id="5V" vout="5V" out={V5} pg={n("PG_5V")} />
       <Supervisor />
+      </schematicsheet>
+
+      <schematicsheet name="MCU">
       <McuCore
         pins={{
           ...bank.pins,
@@ -27,10 +31,16 @@ export default () => {
           PTD7: n("UART_TX"), PTD6: n("UART_RX"), PTE3: n("UART_RTS"), PTE9: n("UART_CTS"),
         }}
       />
+      <Eeprom />
+      </schematicsheet>
+
+      <schematicsheet name="CAN">
       <CanChannel idx={0} />
       <CanChannel idx={1} />
       <CanChannel idx={2} />
-      <Eeprom />
+      </schematicsheet>
+
+      <schematicsheet name="RS-232 & Connector">
 
       <group name="RS232">
         <TRS3232EQ1
@@ -71,8 +81,9 @@ export default () => {
       {/* chassis/shield bleed: 1M || 4.7nF 250 V to GND */}
       {R("R_CHS1", "1M", n("CHASSIS"), GND, "1206")}
       {C("C_CHS1", "4.7nF", n("CHASSIS"), GND, "1206", "GCM31BR72E472KW03L")}
-      {IoHeaders(8)}
-      {bank.blocks}
+      </schematicsheet>
+
+      {InputSheets(8, bank.blocks)}
     </board>
   )
 }

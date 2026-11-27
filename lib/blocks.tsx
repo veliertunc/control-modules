@@ -337,22 +337,25 @@ export const IoHeaders = (count: number) => {
 }
 
 /**
- * Input channels split over schematic sheets: 4 channels in a 2x2 grid per
- * ANSI B (11x17") sheet, which is too big for A4 at tscircuit's symbol scale.
+ * Input channels split over schematic sheets, 2 channels per ANSI B (11x17")
+ * sheet. tscircuit stacks channel groups vertically (~11 units each), so more
+ * than 2 overflow the sheet; schGrid overlaps the groups and is very slow in
+ * tscircuit 0.0.3300, so it is not used.
  * Each 16-pin I/O header goes on the sheet holding its first channels.
  */
+const CH_PER_SHEET = 2
 export const InputSheets = (count: number, blocks: React.ReactElement[]) => {
   const headers = IoHeaders(count)
+  const perHeader = 8 / CH_PER_SHEET
   const sheets = []
-  for (let s = 0; s < count / 4; s++) {
-    const name = `Inputs ${s * 4 + 1}-${s * 4 + 4}`
+  for (let s = 0; s < count / CH_PER_SHEET; s++) {
+    const first = s * CH_PER_SHEET + 1
+    const name = `Inputs ${first}-${first + CH_PER_SHEET - 1}`
     sheets.push(
       <Fragment key={name}>
         <schematicsheet name={name} sheetSize="ANSI_B">
-          {s % 2 === 0 ? headers[s / 2] : null}
-          <group name={`INPUTS_${s + 1}`} schGrid schGridCols={2} schGridGap={1}>
-            {blocks.slice(s * 4, s * 4 + 4)}
-          </group>
+          {s % perHeader === 0 ? headers[s / perHeader] : null}
+          {blocks.slice(s * CH_PER_SHEET, (s + 1) * CH_PER_SHEET)}
         </schematicsheet>
       </Fragment>,
     )

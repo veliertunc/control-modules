@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Export schematic PDFs and KiCad projects from the built circuit.json files.
 #   docs/schematics/<board>.pdf
-#   docs/kicad/<board>/<board>.kicad_{pro,sch,pcb}
+#   docs/kicad/<board>/<board>.kicad_{pro,sch,pcb}  (+ one <sheet>.kicad_sch per schematic sheet)
 #   docs/kicad/3dmodels/   (shared STEP models, referenced as ${KIPRJMOD}/../3dmodels)
 # Run `bash scripts/build-all.sh` first. Optional arg: board glob (default "*").
 set -u
@@ -29,6 +29,10 @@ for dir in dist/boards/$pattern/; do
       sed -e 's#${KIPRJMOD}/3dmodels/#${KIPRJMOD}/../3dmodels/#g' \
           -e "s#\"project_name\": \"circuit\"#\"project_name\": \"$name\"#" \
           "$tmp/x/circuit.$ext" > "$out/$name.$ext"
+    done
+    # hierarchical sub-sheets (one per <schematicsheet>), referenced by filename from the root sheet
+    for sub in "$tmp"/x/*.kicad_sch; do
+      [ "$(basename "$sub")" = "circuit.kicad_sch" ] || cp "$sub" "$out/"
     done
     echo "KICAD $name"
   else

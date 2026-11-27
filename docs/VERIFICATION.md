@@ -77,5 +77,7 @@ When opening them in KiCad:
   and DRC in KiCad and expect cosmetic warnings from the converter.
 * Net classes use converter defaults (0.1 mm track). Set real rules (CAN 120 Ω
   differential, KL30 clearance ≥ 0.5 mm, power track widths) before routing.
-* Schematics are auto-placed on one A0 sheet. Rearrange them into hierarchical
-  sheets (power, MCU, CAN, inputs) for a review-quality drawing.
+* Schematics are hierarchical: a root sheet (`<board>.kicad_sch`) plus one
+  sub-sheet per functional block (see the sheet list in README). Nets that cross
+  sheets are joined by net labels. Placement inside each sheet is tscircuit's
+  auto-layout: readable, but tidy it up by hand for a review-quality drawing.
