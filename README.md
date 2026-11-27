@@ -46,6 +46,15 @@ npx tsci dev boards/master-controller.circuit.tsx
 `build-all.sh` writes `dist/<board>/circuit.json` (netlist, schematic, packed PCB).
 Routing is intentionally disabled until connector and custom footprints are final.
 
+## Exports (schematic PDF + KiCad)
+```powershell
+bash scripts/export-docs.sh
+```
+Run after `build-all.sh`. It writes, per board:
+* `docs/schematics/<board>.pdf`: one-page vector schematic (zoom in; the 24/32-I/O sheets are very wide).
+* `docs/kicad/<board>/<board>.kicad_pro|.kicad_sch|.kicad_pcb`: KiCad project, PCB placed but unrouted.
+* `docs/kicad/3dmodels/`: shared STEP models, referenced as `${KIPRJMOD}/../3dmodels`, so keep the folder structure.
+
 ## Documents
 * [docs/SAFETY-CONCEPT.md](docs/SAFETY-CONCEPT.md) — standards, safety mechanisms, safe states, what is still needed for certification.
 * [docs/VERIFICATION.md](docs/VERIFICATION.md) — mandatory pre-fab checklist (pinouts, footprints, values).
