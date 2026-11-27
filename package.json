@@ -1,0 +1,19 @@
+{
+  "name": "truck-modules",
+  "version": "1.0.0",
+  "description": "Automotive CAN I/O, master and display modules for special-purpose trucks (tscircuit)",
+  "main": "index.js",
+  "scripts": {
+    "build": "bash scripts/build-all.sh",
+    "typecheck": "tsc -p .",
+    "dev": "tsci dev"
+  },
+  "keywords": [],
+  "type": "commonjs",
+  "devDependencies": {
+    "@types/react": "^19.3.3",
+    "tscircuit": "^0.0.3300",
+    "typescript": "^5.9.3"
+  },
+  "private": true
+}
