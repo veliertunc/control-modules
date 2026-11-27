@@ -8,6 +8,7 @@ import {
   PESD2CAN, ACT45B, Crystal, RevFet, BAT54S, Header,
 } from "./parts"
 import { FP } from "./footprints"
+import { Fragment } from "react"
 
 const n = (s: string) => `net.${s}`
 export const GND = n("GND")
@@ -333,6 +334,30 @@ export const IoHeaders = (count: number) => {
     out.push(<Header key={h} name={`J${h + 2}`} mpn="Molex MX150 16-pos sealed PCB header (0194xx-series) — select MPN" labels={labels} connections={conn} />)
   }
   return out
+}
+
+/**
+ * Input channels split over schematic sheets: 4 channels in a 2x2 grid per
+ * ANSI B (11x17") sheet, which is too big for A4 at tscircuit's symbol scale.
+ * Each 16-pin I/O header goes on the sheet holding its first channels.
+ */
+export const InputSheets = (count: number, blocks: React.ReactElement[]) => {
+  const headers = IoHeaders(count)
+  const sheets = []
+  for (let s = 0; s < count / 4; s++) {
+    const name = `Inputs ${s * 4 + 1}-${s * 4 + 4}`
+    sheets.push(
+      <Fragment key={name}>
+        <schematicsheet name={name} sheetSize="ANSI_B">
+          {s % 2 === 0 ? headers[s / 2] : null}
+          <group name={`INPUTS_${s + 1}`} schGrid schGridCols={2} schGridGap={1}>
+            {blocks.slice(s * 4, s * 4 + 4)}
+          </group>
+        </schematicsheet>
+      </Fragment>,
+    )
+  }
+  return sheets
 }
 
 export { Header }
