@@ -122,6 +122,15 @@ export const fpc = (n: number) => {
   return <footprint>{pads(list)}</footprint>
 }
 
+/** Land pattern converted from LCSC/EasyEDA data (lib/generated/lcsc-footprints.ts). */
+export const lcscFp = (list: { pin: string; x: number; y: number; w: number; h: number }[]) => (
+  <footprint>
+    {list.map((p) => (
+      <smtpad portHints={[`pin${p.pin}`]} pcbX={p.x} pcbY={p.y} width={p.w} height={p.h} shape="rect" />
+    ))}
+  </footprint>
+)
+
 // Pre-built land patterns ---------------------------------------------------
 export const FP = {
   /** TI DRC VSON-10 3x3 0.5 mm, EP 1.65x2.4 */
@@ -130,6 +139,8 @@ export const FP = {
   so8pp: () => dualRow({ pins: 8, pitch: 1.27, rowSpan: 5.4, padW: 1.55, padH: 0.6, ep: { w: 2.4, h: 3.1 } }),
   /** TI PWP HTSSOP-20, EP 3.4x4.0 */
   htssop20: () => dualRow({ pins: 20, pitch: 0.65, rowSpan: 5.8, padW: 1.5, padH: 0.4, ep: { w: 3.4, h: 4.0 } }),
+  /** TI DAP HTSSOP-32 PowerPAD per TI land pattern 4222438/A: 1.5x0.45 pads, 7.5 mm row span, EP 4.16x5.72 */
+  htssop32: () => dualRow({ pins: 32, pitch: 0.65, rowSpan: 7.5, padW: 1.5, padH: 0.45, ep: { w: 4.16, h: 5.72 } }),
   /** Bridgetek BT817 VQFN-64 9x9 0.5 mm — verify EP size with BT817Q.PcbLib */
   vqfn64: () => quadFlat({ pinsPerSide: 16, pitch: 0.5, padCenter: 4.4, padL: 0.8, padW: 0.26, ep: 6.0 }),
   /** TDK CLF7045 / similar 7x7 shielded power inductor */

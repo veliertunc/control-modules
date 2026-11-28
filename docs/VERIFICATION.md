@@ -8,7 +8,14 @@ not be confirmed from vendor data while the design was generated.
 
 | Part | Source of pin numbers | Status |
 |---|---|---|
-| FS32K148 LQFP-144 | LCSC/EasyEDA symbol C1850196 (incl. alt-function list) | Cross-check against the S32K1xx IO signal-description spreadsheet |
+| FS32K148 LQFP-144 | LCSC/EasyEDA symbol C1850196 (incl. alt-function list) | Pin functions used (ADC, CAN, LPI2C1, LPSPI0, SWD) checked against NXP hal_nxp pinctrl |
+| FS32K144HFT0MLLT LQFP-100 (8-I/O slave) | LCSC C1345729 + NXP hal_nxp `S32K144_LQFP100-pinctrl.h` | All used functions checked by script; `lib/generated/slave-pins.ts` |
+| FS32K146HAT0MLQT LQFP-144 (16-I/O slave) | LCSC C427701 + NXP hal_nxp `S32K146_LQFP144-pinctrl.h` | All used functions checked by script |
+| S32K344EHT1MPBST 172 HDQFP (master) | LCSC C5201242 + NXP hal_nxp `S32K344_K324_K314_172HDQFP-pinctrl.h` | 48 signals checked. Confirm the temperature/qualification grade of the orderable part, RESET_B on PTA5, whether the package has an exposed pad (LCSC land pattern has none), and V11/V25/V15 decoupling against the S32K3 hardware design guide |
+| TPS65381AQDAPRQ1 HTSSOP-32 | TI datasheet SLVSDJ1A pin table | OK. VDD1 = 1.51 V for S32K344 V15 (external supply mode) — confirm the S32K344 power-mode configuration |
+| BTS72220-4ESA PG-TSDSO-24 | LCSC C2653423 | EP = VS. Confirm SPI daisy-chain not needed (one CS per chip used) and LHI behaviour |
+| ADS7038QRTERQ1 WQFN-16 | LCSC C2876384 | OK |
+| SN65LVDS93A TSSOP-56 | LCSC C131728 (SN65LVDS93ADGGR) | Confirm the automotive orderable part (SN65LVDS93A-Q1) and the D-input → LVDS bit map against the panel's VESA/JEIDA format |
 | TCAN1044AVDRQ1 | LCSC C3234993 | OK |
 | M24C64-DRMN3TP/K | LCSC C79988 (same die/pinout as M24C64-RMN6TP) | OK |
 | LM74700QDBVRQ1 | LCSC C2941042 | OK |
@@ -26,6 +33,10 @@ not be confirmed from vendor data while the design was generated.
 ## B. Custom footprints (lib/footprints.tsx)
 VSON-10, SO-8 PowerPAD, HTSSOP-20, VQFN-64 (EP size assumed 6.0 mm), LFPAK56,
 NX3225 crystal, ACT45B, 7×7 inductor, 6.3 mm hybrid-polymer cap, 0.5 mm FPC.
+HTSSOP-32 (TPS65381A) follows TI land pattern 4222438/A.
+Converted from LCSC/EasyEDA land patterns (`lib/generated/lcsc-footprints.ts`):
+S32K344 172 HDQFP (staggered MaxQFP rows), BTS72220 TSDSO-24 + EP, ADS7038 WQFN-16 + EP,
+SN65LVDS93A TSSOP-56.
 Replace each with the vendor land pattern (or verify dimensions) before layout.
 
 ## C. Connectors
@@ -38,7 +49,13 @@ PCB header and replace the footprint. The pin assignment (labels) stays the same
 * TPS3850H01-Q1: C_CWD (watchdog window), SET0/SET1 mode, SENSE divider (105 k / 10 k assumes V_IT = 0.4 V).
 * TPS61194-Q1: R_FSET (target 2.2 MHz, above the AM band), R_ISET per panel LED current, OVP divider.
 * BT817 crystal load capacitors (18 pF assumed) for the chosen NX3225GA-12M load capacitance.
-* Backlight current per chosen panel (4.3" ≈ 20–40 mA, 7" ≈ 100–150 mA total).
+* Backlight current per chosen panel (4.3" 1 string, 5" 2 strings, 7" 4 strings; R_ISET 24k / 16k / 12k are placeholders).
+* LM5164-Q1 12 V pre-regulator (master): R_ON 120 k, 47 µH, FB 100 k / 11 k, ripple injection.
+* TPS65381A-Q1: VDD6 22 µF + 100 mΩ ESR (Eq. 21), VSOUT1 output capacitor range, R_RSTEXT (reset extension), VDD1 FET dissipation (≈ 0.7 W at 6 V → 1.5 V, 150 mA).
+* BTS72220-4ESA: R_IS (1.2 k) for the IS full-scale at the chosen kILIS, output capacitors, KL30_OUT fuse rating in the harness.
+* Master input dividers 120 k / 16.2 k (28.6 V → 3.40 V on a 4.096 V ADC, clamped to 3.3 V).
+* LVDS panels: confirm 30-pin connector pinout, SEL68, scan-direction straps, BT817 PCLK polarity vs. CLKSEL.
+* Display board outlines and M3 hole positions from the chosen panel drawings.
 
 ## E. Layout rules (once routing starts)
 * 4-layer: L1 signal, L2 solid GND, L3 power, L4 signal. No splits under ADC traces.

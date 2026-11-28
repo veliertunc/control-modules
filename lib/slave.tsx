@@ -1,16 +1,30 @@
 /**
- * Universal-input slave module, 8 / 16 / 24 / 32 channels.
- * One firmware + one MCU (S32K148) for the whole family; the channel count
- * only changes population and the number of I/O headers.
+ * Universal I/O slave module, 8 / 16 / 24 / 32 universal inputs plus
+ * 4 / 8 / 12 / 16 smart high-side outputs.
  *
- * Schematic sheets: Power, MCU, CAN & Connector, Inputs (4 channels per sheet).
+ * Right-sized per variant (lib/generated/slave-pins.ts):
+ *   8 I/O  -> S32K144 LQFP-100 (16 of 32 ADC channels used, LPI2C0 free on PTA2/3)
+ *   16 I/O -> S32K146 LQFP-144 (24 + 24 ADC channels)
+ *   24/32  -> S32K148 LQFP-144 (32 + 32 ADC channels, LPI2C1 on PTD8/9)
+ * Inputs: two independent dividers per channel into ADC0 and ADC1.
+ * Outputs: BTS72220-4ESA SPI high-side switches on a separate KL30_OUT feed.
+ *
+ * Schematic sheets: Power, MCU, CAN & Connector, Inputs (2 channels per
+ * sheet), Outputs (one switch chip per sheet).
  */
-import { PowerInput, Buck, Supervisor, McuCore, CanChannel, Eeprom, InputBank, InputSheets, Header, GND } from "./blocks"
+import {
+  PowerInput, Buck, Supervisor, McuCore, CanChannel, Eeprom, InputBank, InputSheets, OutputBank, Header, GND,
+  slaveMcuFor, slavePins,
+} from "./blocks"
 
 const n = (s: string) => `net.${s}`
 
 export const SlaveModule = ({ channels }: { channels: 8 | 16 | 24 | 32 }) => {
-  const bank = InputBank(channels)
+  const kind = slaveMcuFor(channels)
+  const sp = slavePins(channels)
+  const f = sp.fixed
+  const bank = InputBank(channels, sp)
+  const outputs = OutputBank(channels / 2, sp)
   return (
     <board layers={4} pcbPack pcbPackGap="1.5mm">
       <schematicsheet name="Power">
@@ -19,12 +33,15 @@ export const SlaveModule = ({ channels }: { channels: 8 | 16 | 24 | 32 }) => {
         <Supervisor />
       </schematicsheet>
 
-      <schematicsheet name="MCU">
+      <schematicsheet name="MCU" sheetSize="ANSI_B">
         <McuCore
+          kind={kind}
+          fixed={f}
           pins={{
             ...bank.pins,
-            PTE5: n("CAN0_TXD"), PTE4: n("CAN0_RXD"), PTA17: n("CAN0_EN"),
-            PTD6: n("ADDR0"), PTD7: n("ADDR1"), PTE3: n("ADDR2"),
+            ...outputs.pins,
+            [f.CAN0_TX]: n("CAN0_TXD"), [f.CAN0_RX]: n("CAN0_RXD"), [f.CAN0_EN]: n("CAN0_EN"),
+            [f.ADDR0]: n("ADDR0"), [f.ADDR1]: n("ADDR1"), [f.ADDR2]: n("ADDR2"),
           }}
         />
         <Eeprom />
@@ -53,6 +70,7 @@ export const SlaveModule = ({ channels }: { channels: 8 | 16 | 24 | 32 }) => {
       </schematicsheet>
 
       {InputSheets(channels, bank.blocks)}
+      {outputs.sheets}
     </board>
   )
 }

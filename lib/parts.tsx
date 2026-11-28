@@ -7,8 +7,12 @@
  * Pin numbers marked "[STD]" follow the industry-standard pinout of that
  * function (e.g. x232 transceivers) — verify against the chosen vendor.
  */
-import { FP, crystal3225, act45b, lfpak56, fpc } from "./footprints"
+import { FP, crystal3225, act45b, lfpak56, fpc, lcscFp } from "./footprints"
 import { S32K148_LQFP144_PINS } from "./parts/s32k148-pinmap"
+import { S32K144_LQFP100_PINS } from "./generated/s32k144-lqfp100"
+import { S32K146_LQFP144_PINS } from "./generated/s32k146-lqfp144"
+import { S32K344_HDQFP172_PINS } from "./generated/s32k344-hdqfp172"
+import { hdqfp172_s32k3, tsdso24_ep, wqfn16_3x3_ep, tssop56_6p1 } from "./generated/lcsc-footprints"
 
 type Conn = Record<string, string>
 type P = { name: string; connections?: Conn; pcbX?: number; pcbY?: number; schX?: number; schY?: number }
@@ -221,4 +225,89 @@ export const Header = (p: P & { labels: string[]; mpn: string }) => {
       pinLabels={pinLabels}
     />
   )
+}
+
+// ======================================================================
+// Parts added in the per-variant redesign (see docs/VERIFICATION.md A)
+// ======================================================================
+
+/** NXP S32K144 (FS32K144HFT0MLLT) LQFP-100 — Cortex-M4F, AEC-Q100 Gr. 1. 8-I/O slave. [LCSC C1345729] */
+export const S32K144 = (p: P) => (
+  <chip {...p} manufacturerPartNumber="FS32K144HFT0MLLT" footprint="lqfp100_p0.5mm" pcbMarginX={1.5} pcbMarginY={1.5} pinLabels={S32K144_LQFP100_PINS as any} />
+)
+
+/** NXP S32K146 (FS32K146HAT0MLQT) LQFP-144 — Cortex-M4F, AEC-Q100 Gr. 1. 16-I/O slave. [LCSC C427701] */
+export const S32K146 = (p: P) => (
+  <chip {...p} manufacturerPartNumber="FS32K146HAT0MLQT" footprint="lqfp144_p0.5mm" pcbMarginX={1.5} pcbMarginY={1.5} pinLabels={S32K146_LQFP144_PINS as any} />
+)
+
+/**
+ * NXP S32K344 (S32K344EHT1MPBST) 172 HDQFP — Cortex-M7 lockstep, ASIL-D capable,
+ * 6x FlexCAN FD, HSE security engine. Master controller. [LCSC C5201242 + hal_nxp pinctrl]
+ */
+export const S32K344 = (p: P) => (
+  <chip {...p} manufacturerPartNumber="S32K344EHT1MPBST" footprint={lcscFp(hdqfp172_s32k3)} pcbMarginX={1.5} pcbMarginY={1.5} pinLabels={S32K344_HDQFP172_PINS as any} />
+)
+
+/**
+ * TI TPS65381A-Q1 multi-rail safety PMIC (ASIL-D): VDD6 buck pre-regulator,
+ * VDD5 (CAN), VDD3/5 (MCU I/O), VDD1 core controller (ext. FET), VSOUT1 sensor
+ * supply, Q&A watchdog, MCU error-pin monitor, ENDRV safe-state output. [DS SLVSDJ1A]
+ */
+export const TPS65381AQ1 = (p: P) => (
+  <chip
+    {...p}
+    manufacturerPartNumber="TPS65381AQDAPRQ1"
+    footprint={FP.htssop32()}
+    pinLabels={{
+      pin1: "VBAT_SAFING", pin2: "VCP", pin3: "CP1", pin4: "CP2", pin5: "PGND_A", pin6: "NRES", pin7: "DIAG_OUT", pin8: "NCS",
+      pin9: "SDI", pin10: "SDO", pin11: "SCLK", pin12: "RSTEXT", pin13: "ERROR_WDI", pin14: "CANWU", pin15: "VSFB1", pin16: "VSIN",
+      pin17: "VSOUT1", pin18: "VTRACK1", pin19: "GND_A", pin20: "VDD5", pin21: "VDD3_5", pin22: "VDDIO", pin23: "GND_B", pin24: "VDD1_SENSE",
+      pin25: "PGND_B", pin26: "VDD1_G", pin27: "VDD6", pin28: "SDN6", pin29: "VBATP", pin30: "IGN", pin31: "SEL_VDD3_5", pin32: "ENDRV",
+      pin33: "EP",
+    }}
+  />
+)
+
+/**
+ * Infineon BTS72220-4ESA SPOC+2 4-channel 220 mOhm smart high-side switch,
+ * SPI control/diagnosis, multiplexed current sense (IS), ReverSave, AEC-Q100.
+ * Exposed pad = VS (battery). [LCSC C2653423]
+ */
+export const BTS72220 = (p: P) => (
+  <chip
+    {...p}
+    manufacturerPartNumber="BTS72220-4ESA"
+    footprint={lcscFp(tsdso24_ep)}
+    pinLabels={{
+      pin1: "GND", pin2: "VDD", pin3: "SO", pin4: "SI", pin5: "SCLK", pin6: "CSN", pin7: "LHI", pin8: "IN0",
+      pin9: "IN1", pin10: "IN2", pin11: "IN3", pin12: "IS", pin13: "OUT3_A", pin14: "OUT3_B", pin15: "OUT3_C", pin16: "OUT3_D",
+      pin17: "OUT2_A", pin18: "OUT2_B", pin19: "OUT1_A", pin20: "OUT1_B", pin21: "OUT0_A", pin22: "OUT0_B", pin23: "OUT0_C", pin24: "OUT0_D",
+      pin25: "VS",
+    }}
+  />
+)
+
+/** TI ADS7038-Q1 8-channel 12-bit 1 MSPS SAR ADC, SPI, AVDD = reference. [LCSC C2876384] */
+export const ADS7038Q1 = (p: P) => (
+  <chip
+    {...p}
+    manufacturerPartNumber="ADS7038QRTERQ1"
+    footprint={lcscFp(wqfn16_3x3_ep)}
+    pinLabels={{
+      pin1: "AIN2", pin2: "AIN3", pin3: "AIN4", pin4: "AIN5", pin5: "AIN6", pin6: "AIN7", pin7: "AVDD", pin8: "DECAP",
+      pin9: "GND", pin10: "DVDD", pin11: "CS_N", pin12: "SDO", pin13: "SCLK", pin14: "SDI", pin15: "AIN0", pin16: "AIN1", pin17: "EP",
+    }}
+  />
+)
+
+/**
+ * TI SN65LVDS93A-Q1 24-bit RGB -> 4-pair FlatLink (LVDS) transmitter, 10-135 MHz.
+ * Orderable automotive suffix to be confirmed with TI. [LCSC C131728 pinout]
+ */
+export const SN65LVDS93A = (p: P) => {
+  const labels: Record<string, string> = {}
+  const pins = "IOVCC_A D5 D6 D7 GND_A D8 D9 D10 VCC D11 D12 D13 GND_B D14 D15 D16 CLKSEL D17 D18 D19 GND_C D20 D21 D22 D23 IOVCC_B D24 D25 GND_D D26 CLKIN SHTDN_N GND_E PLLVCC GND_F GND_G Y3P Y3M CLKOUTP CLKOUTM Y2P Y2M GND_H LVDSVCC Y1P Y1M Y0P Y0M GND_I D27 D0 D1 GND_J D2 D3 D4".split(" ")
+  pins.forEach((l, i) => (labels[`pin${i + 1}`] = l))
+  return <chip {...p} manufacturerPartNumber="SN65LVDS93AIDGGRQ1" footprint={lcscFp(tssop56_6p1)} pinLabels={labels} />
 }

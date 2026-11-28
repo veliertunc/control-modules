@@ -1,7 +1,8 @@
 # Functional safety & automotive compliance concept
 
-Product family: CAN I/O slaves (8/16/24/32 universal inputs), master controller
-(3× CAN FD + RS-232), CAN displays (4.3" / 5" / 7", touch / no touch).
+Product family: CAN I/O slaves (8/16/24/32 universal inputs + 4/8/12/16
+smart high-side outputs), master controller (3× CAN FD + RS-232, S32K344 +
+safety PMIC), CAN displays (4.3" RGB / 5" and 7" LVDS, touch / no touch).
 Application: special-purpose truck bodies (fire trucks, refuse collectors,
 aerial platforms, municipal vehicles).
 
@@ -19,7 +20,7 @@ aerial platforms, municipal vehicles).
 
 | Topic | Standard | How the design addresses it |
 |---|---|---|
-| Functional safety, road vehicles | ISO 26262:2018 (ASIL B target) | S32K148 SEooC (ASIL B), TPS3850-Q1 window watchdog, dual-path input acquisition, fail-silent CAN |
+| Functional safety, road vehicles | ISO 26262:2018 (slaves/displays ASIL B, master up to ASIL D) | Slaves/displays: S32K14x SEooC (ASIL B) + TPS3850-Q1 window watchdog. Master: S32K344 lockstep (ASIL D capable) + TPS65381A-Q1 safety PMIC (ASIL D). Dual-path input acquisition, fail-silent CAN, de-energise-to-safe outputs |
 | Functional safety, machinery (body hydraulics, platforms) | ISO 13849-1 PL d / Cat. 2, ISO 25119 | Test-equipment equivalent = independent ADC path + watchdog; safe state defined in hardware |
 | Component qualification | AEC-Q100 (ICs), AEC-Q101 (discretes), AEC-Q200 (passives), AEC-Q102 (LEDs) | All MPNs chosen from automotive-qualified lines; see BOM-RULES.md |
 | Electrical environment | ISO 16750-2 (12 V & 24 V systems), ISO 7637-2 | Bidirectional SMCJ33CA TVS, LM74700-Q1 reverse polarity, 100 V buck, ≥ 60 V rated front-end |
@@ -30,20 +31,37 @@ aerial platforms, municipal vehicles).
 | Displays | ISO 15008, ISO 2575 telltales | Frozen-image detection, blanking on fault |
 | Fire-truck specific | EN 1846-3, NFPA 1900 | Requirements to be allocated in the HARA |
 
-## 2. Safety architecture (all modules)
+## 2. Safety architecture
 
+Slaves and displays (S32K144 / S32K146 / S32K148, right-sized per variant):
 ```
-KL30 ─TVS─[LM74700 + FET]─π-filter─ LM5164-Q1 ──5 V──┬─ S32K148 (ECC, LVD, CMU, WDOG, EWM, CRC)
+KL30 ─TVS─[LM74700 + FET]─π-filter─ LM5164-Q1 ──5 V──┬─ S32K14x (ECC, LVD, CMU, WDOG, EWM, CRC)
                                                      ├─ TPS3850-Q1 (independent window WD + 5 V UV)
                                                      │     RESET_N ─► MCU reset
                                                      │     WDO_N ──► NAND gates ─► every CAN STB
                                                      └─ REF3440-Q1 4.096 V ─► ADC VREFH
+KL30_OUT (separate connector pins) ─TVS─► BTS72220-4ESA VS   (slave outputs, SPI-controlled)
+```
+
+Master (S32K344 + TPS65381A-Q1):
+```
+KL30 ─TVS─[LM74700 + FET]─π-filter─ LM5164-Q1 ─12 V─► TPS65381A-Q1 ─┬─ VDD6 6 V buck
+                                                                     ├─ VDD1 1.5 V (ext. FET) ─► S32K344 V15
+                                                                     ├─ VDD3/5 3.3 V ─► S32K344 I/O, ADCs, RS-232
+                                                                     ├─ VDD5 5 V ─► CAN transceivers, references
+                                                                     ├─ VSOUT1 5 V sensor supply (tracks VDD5)
+                                                                     ├─ Q&A watchdog (SPI), FCCU EOUT monitor (ERROR)
+                                                                     ├─ NRES ─► S32K344 RESET_B
+                                                                     └─ ENDRV ─► NAND gates ─► every CAN STB
+Inputs: path A ─► ADS7038-Q1 #A (REF3440 #A, LPSPI2)   path B ─► ADS7038-Q1 #B (REF3440 #B, LPSPI3)
+Housekeeping ADS7038-Q1 #C (LPSPI4): KL30, KL15, PMIC DIAG_OUT, VSOUT1, VDD5, VDD3/5, V15, board NTC
 ```
 
 ### Safe states
 | Module | Safe state | How it is reached in hardware (no software needed) |
 |---|---|---|
-| Slave / master | Bus-silent node, inputs high-impedance, all 4-20 mA shunts off | MCU reset → GPIO hi-Z → 100 k gate pull-downs; WDO_N → CAN STB |
+| Slave | Bus-silent node, inputs high-impedance, all 4-20 mA shunts off, all outputs OFF | MCU reset → GPIO hi-Z → 100 k gate pull-downs; WDO_N → CAN STB; BTS72220 LHI and IN pins held low, so outputs drop when SPI is not refreshed |
+| Master | Bus-silent node, inputs high-impedance, 4-20 mA shunts off | PMIC NRES holds the MCU in reset; ENDRV low → all CAN STB; 100 k gate pull-downs |
 | Display | Bus-silent, screen blank | MCU reset → BT817 PD_N pulled low (100 k) → DISP low, backlight EN pulled low |
 
 The receivers of these messages (master / VCU) must treat a timeout of a
@@ -64,6 +82,11 @@ safety-relevant signal (E2E-protected, see §4) as its safe value.
 | SM09 | S32K148 ECC on flash/SRAM, CMU on SOSC, CRC unit, MPU | Memory / clock faults | NXP Safety Manual |
 | SM10 | EEPROM write protect (WC_N pull-up) + data stored twice with CRC | Corrupt configuration | MCU drives WC_N low only during a write |
 | SM11 | Display frame-counter / CRC read-back from BT817, backlight FAULT pin | Frozen or missing image | Display blanks |
+| SM12 | Output switches: SPI status (open load on/off, overload, over-temperature, latch-off) + IS current sense to a spare ADC | Load faults, stuck channel | 32-I/O has no spare ADC: SPI diagnosis only |
+| SM13 | Output safe state: LHI/IN low, outputs only via SPI; separate KL30_OUT feed | Lost MCU control | Outputs de-energise; load current never shares the logic supply path |
+| SM14 | Master: TPS65381A-Q1 Q&A watchdog, FCCU error-pin monitor, rail UV/OV monitoring, ENDRV + NRES | Program flow, MCU self-detected faults, supply faults | ASIL D PMIC; independent of the MCU clock |
+| SM15 | Master: input paths on two separate ADCs with separate references and SPI buses | ADC / reference / SPI common-cause faults | Stronger DFA than two ADCs on one die |
+| SM16 | Master: housekeeping ADC reads all rails, PMIC DIAG_OUT mux, KL30/KL15, board temperature | Latent supply faults | Cross-check against PMIC SPI status |
 
 ### Universal input channel
 
@@ -100,4 +123,6 @@ INx ──┬── SMBJ36CA (bidir) ── GND
 * Compare ADC0 vs ADC1 per channel: |a − b| < 2 % FS + 20 LSB, else channel fault + DTC.
 * Shunt FET on > 22 mA for > 5 ms → switch off, report short-to-battery, retry with back-off.
 * Start-up test: each burden on/off, VREF via ADC internal bandgap, EEPROM CRC, RAM/flash ECC tests.
-* Read KL30 (CMP0 + DAC) before trusting any input; 12/24 V system detected automatically.
+* Read KL30 (CMP0 + DAC on slaves, housekeeping ADC on the master) before trusting any input; 12/24 V system detected automatically.
+* Outputs: refresh each BTS72220 over SPI within its watchdog time; read status every cycle; never enable limp-home.
+* Master: serve the PMIC Q&A watchdog from the safety task; route FCCU faults to EOUT; read PMIC status and DIAG_OUT at start-up and periodically.

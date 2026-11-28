@@ -4,9 +4,13 @@
  * every part whose value/rating is safety- or accuracy-relevant.
  */
 import {
-  S32K148, TCAN1044AVQ1, M24C64, LM74700Q1, LM5164Q1, TPS3850Q1, REF3440Q1, NAND1G,
-  PESD2CAN, ACT45B, Crystal, RevFet, BAT54S, Header,
+  S32K144, S32K146, S32K148, TCAN1044AVQ1, M24C64, LM74700Q1, LM5164Q1, TPS3850Q1, REF3440Q1, NAND1G,
+  PESD2CAN, ACT45B, Crystal, RevFet, BAT54S, BTS72220, Header,
 } from "./parts"
+import { S32K148_LQFP144_PINS } from "./parts/s32k148-pinmap"
+import { S32K144_LQFP100_PINS } from "./generated/s32k144-lqfp100"
+import { S32K146_LQFP144_PINS } from "./generated/s32k146-lqfp144"
+import { SLAVE_PINS, type SlavePins } from "./generated/slave-pins"
 import { FP } from "./footprints"
 import { Fragment } from "react"
 
@@ -56,8 +60,9 @@ export const PowerInput = () => (
  * LM5164-Q1 COT buck, ~400 kHz, from VBAT_F. Type-3 ripple injection.
  * EN/UVLO = 1.5 V * (1 + 100k/22.1k) ~= 8.3 V start-up (12 V and 24 V systems).
  */
-export const Buck = (p: { id: string; vout: "5V" | "3V3"; out: string; pg: string }) => {
+export const Buck = (p: { id: string; vout: "12V" | "5V" | "3V3"; out: string; pg: string }) => {
   const is5 = p.vout === "5V"
+  const is12 = p.vout === "12V"
   const id = p.id
   return (
     <group name={`BUCK_${id}`}>
@@ -72,13 +77,13 @@ export const Buck = (p: { id: string; vout: "5V" | "3V3"; out: string; pg: strin
       {C(`C_VINHF_${id}`, "100nF", n("VBAT_F"), GND, "0603", "GCM188R72A104KA64D")}
       {R(`R_EN1_${id}`, "100k", n("VBAT_F"), n(`EN_${id}`))}
       {R(`R_EN2_${id}`, "22.1k", n(`EN_${id}`), GND)}
-      {R(`R_RON_${id}`, is5 ? "49.9k" : "33.2k", n(`RON_${id}`), GND)}
+      {R(`R_RON_${id}`, is12 ? "120k" : is5 ? "49.9k" : "33.2k", n(`RON_${id}`), GND)}
       {C(`C_BST_${id}`, "2.2nF", n(`BST_${id}`), n(`SW_${id}`), "0603", "GCM188R71H222KA37D")}
       <inductor
         name={`L_BUCK_${id}`}
-        inductance={is5 ? "22uH" : "15uH"}
+        inductance={is12 ? "47uH" : is5 ? "22uH" : "15uH"}
         footprint={FP.ind7x7()}
-        manufacturerPartNumber={is5 ? "CLF7045NIT-220M-D" : "CLF7045NIT-150M-D"}
+        manufacturerPartNumber={is12 ? "CLF7045NIT-470M-D" : is5 ? "CLF7045NIT-220M-D" : "CLF7045NIT-150M-D"}
         connections={{ pin1: n(`SW_${id}`), pin2: p.out }}
       />
       {/* ripple injection */}
@@ -87,9 +92,9 @@ export const Buck = (p: { id: string; vout: "5V" | "3V3"; out: string; pg: strin
       {C(`C_AC_${id}`, "100pF", n(`RR_${id}`), n(`FB_${id}`))}
       {/* feedback: VREF(FB)=1.2 V */}
       {R(`R_FB1_${id}`, "100k", p.out, n(`FB_${id}`), "0603", "ERJ-PA3F1003V")}
-      {R(`R_FB2_${id}`, is5 ? "31.6k" : "57.6k", n(`FB_${id}`), GND, "0603")}
-      {C(`C_OUT1_${id}`, "22uF", p.out, GND, "1210", "GCM32ER71C226ME19L")}
-      {C(`C_OUT2_${id}`, "22uF", p.out, GND, "1210", "GCM32ER71C226ME19L")}
+      {R(`R_FB2_${id}`, is12 ? "11k" : is5 ? "31.6k" : "57.6k", n(`FB_${id}`), GND, "0603")}
+      {C(`C_OUT1_${id}`, is12 ? "10uF" : "22uF", p.out, GND, "1210", is12 ? "GCM32EC71E106KA03L" : "GCM32ER71C226ME19L")}
+      {C(`C_OUT2_${id}`, is12 ? "10uF" : "22uF", p.out, GND, "1210", is12 ? "GCM32EC71E106KA03L" : "GCM32ER71C226ME19L")}
       {R(`R_PG_${id}`, "10k", p.pg, p.out)}
     </group>
   )
@@ -121,30 +126,42 @@ export const Supervisor = () => (
 )
 
 // ------------------------------------------------------------------- MCU
+export type SlaveMcu = "S32K144" | "S32K146" | "S32K148"
+const MCU_PARTS = { S32K144, S32K146, S32K148 }
+const MCU_PINMAPS: Record<SlaveMcu, Record<string, string>> = {
+  S32K144: S32K144_LQFP100_PINS, S32K146: S32K146_LQFP144_PINS, S32K148: S32K148_LQFP144_PINS,
+}
+/** Slave family: smallest S32K1 with enough ADC channels for both input paths. */
+export const slaveMcuFor = (channels: number): SlaveMcu => (channels <= 8 ? "S32K144" : channels <= 16 ? "S32K146" : "S32K148")
+export const slavePins = (channels: number): SlavePins => SLAVE_PINS[`${slaveMcuFor(channels)}_${channels}`]
+/** S32K148 core pins for boards outside the slave table (displays). */
+export const K148_FIXED = SLAVE_PINS.S32K148_24.fixed
+
 /**
- * S32K148 core: decoupling, ADC reference (REF3440-Q1 4.096 V), crystal,
- * SWD debug header, reset, status LEDs. `pins` maps MCU port labels to nets.
+ * S32K1 core: decoupling, ADC reference (REF3440-Q1 4.096 V), crystal,
+ * SWD debug header, reset, status LEDs. `fixed` gives the port of each core
+ * signal (lib/generated/slave-pins.ts); `pins` maps further ports to nets.
  */
-export const McuCore = (p: { pins: Record<string, string> }) => {
-  const vdd: Record<string, string> = {}
-  for (let i = 1; i <= 6; i++) vdd[`VDD${i}`] = V5
-  for (let i = 1; i <= 7; i++) vdd[`VSS${i}`] = GND
+export const McuCore = (p: { kind?: SlaveMcu; fixed?: Record<string, string>; pins: Record<string, string> }) => {
+  const kind = p.kind ?? "S32K148"
+  const f = p.fixed ?? K148_FIXED
+  const Mcu = MCU_PARTS[kind]
+  const power: Record<string, string> = {}
+  for (const l of Object.values(MCU_PINMAPS[kind])) {
+    if (/^VDD_?\d+$/.test(l)) power[l] = V5
+    if (/^VSS_?\d+$/.test(l)) power[l] = GND
+  }
+  const nVdd = Object.values(power).filter((v) => v === V5).length
+  const core: Record<string, string> = {
+    [f.RESET]: n("MCU_RESET_N"), [f.SWDIO]: n("SWDIO"), [f.SWCLK]: n("SWCLK"),
+    [f.EXTAL]: n("EXTAL"), [f.XTAL]: n("XTAL"), [f.KL30_MON]: n("KL30_MON"),
+    [f.WDI]: n("WDI"), [f.WDO_N]: n("WDO_N"), [f.I2C_SDA]: n("I2C_SDA"), [f.I2C_SCL]: n("I2C_SCL"),
+    [f.EE_WC_N]: n("EE_WC_N"), [f.LED_STAT]: n("LED_STAT"), [f.LED_FAULT]: n("LED_FAULT"), [f.PG_5V]: n("PG_5V"),
+  }
   return (
     <group name="MCU">
-      <S32K148
-        name="U_MCU1"
-        connections={{
-          ...vdd,
-          VDDA: V5A, VREFH: VREF, VREFL: GND,
-          PTA5: n("MCU_RESET_N"), PTA4: n("SWDIO"), PTC4: n("SWCLK"),
-          PTB7: n("EXTAL"), PTB6: n("XTAL"),
-          PTE8: n("KL30_MON"), PTB17: n("WDI"), PTE1: n("WDO_N"),
-          PTD8: n("I2C_SDA"), PTD9: n("I2C_SCL"), PTA14: n("EE_WC_N"),
-          PTE0: n("LED_STAT"), PTA9: n("LED_FAULT"), PTA11: n("PG_5V"),
-          ...p.pins,
-        }}
-      />
-      {[1, 2, 3, 4, 5, 6].map((i) => C(`C_VDD${i}`, "100nF", V5, GND, "0402", "GCM155R71C104KA55D"))}
+      <Mcu name="U_MCU1" connections={{ ...power, VDDA: V5A, VREFH: VREF, VREFL: GND, ...core, ...p.pins }} />
+      {Array.from({ length: nVdd }, (_, i) => C(`C_VDD${i + 1}`, "100nF", V5, GND, "0402", "GCM155R71C104KA55D"))}
       {C("C_VDDB1", "10uF", V5, GND, "0805", "GCM21BR71A106KE22L")}
       {C("C_VDDB2", "10uF", V5, GND, "0805", "GCM21BR71A106KE22L")}
       {/* analog supply */}
@@ -191,21 +208,25 @@ export const McuCore = (p: { pins: Record<string, string> }) => {
  * STB = NAND(WDO_N, CANx_EN): transceiver can only drive the bus while the
  * window watchdog is healthy AND firmware enables it (default: standby).
  */
-export const CanChannel = (p: { idx: number }) => {
+export const CanChannel = (p: { idx: number; gate?: string; vio?: string; vcc?: string }) => {
   const k = `CAN${p.idx}`
+  const gate = p.gate ?? n("WDO_N")
+  const vio = p.vio ?? V5
+  const vcc = p.vcc ?? V5
   return (
     <group name={`${k}_PHY`}>
       <TCAN1044AVQ1
         name={`U_${k}`}
         connections={{
-          TXD: n(`${k}_TXD`), RXD: n(`${k}_RXD`), VCC: V5, VIO: V5, GND,
+          TXD: n(`${k}_TXD`), RXD: n(`${k}_RXD`), VCC: vcc, VIO: vio, GND,
           CANH: n(`${k}_HT`), CANL: n(`${k}_LT`), STB: n(`${k}_STB`),
         }}
       />
-      {C(`C_${k}_VCC`, "100nF", V5, GND, "0402", "GCM155R71C104KA55D")}
-      {C(`C_${k}_VCC2`, "4.7uF", V5, GND, "0805", "GCM21BR71C475KA73L")}
-      <NAND1G name={`U_${k}_GATE`} connections={{ A: n("WDO_N"), B: n(`${k}_EN`), Y: n(`${k}_STB`), VCC: V5, GND }} />
-      {C(`C_${k}_G`, "100nF", V5, GND, "0402", "GCM155R71C104KA55D")}
+      {C(`C_${k}_VCC`, "100nF", vcc, GND, "0402", "GCM155R71C104KA55D")}
+      {C(`C_${k}_VCC2`, "4.7uF", vcc, GND, "0805", "GCM21BR71C475KA73L")}
+      {vio !== vcc && C(`C_${k}_VIO`, "100nF", vio, GND, "0402", "GCM155R71C104KA55D")}
+      <NAND1G name={`U_${k}_GATE`} connections={{ A: gate, B: n(`${k}_EN`), Y: n(`${k}_STB`), VCC: vio, GND }} />
+      {C(`C_${k}_G`, "100nF", vio, GND, "0402", "GCM155R71C104KA55D")}
       {R(`R_${k}_EN`, "10k", n(`${k}_EN`), GND)}
       <ACT45B name={`L_${k}`} connections={{ A_IN: n(`${k}_HT`), A_OUT: n(`${k}_H`), B_IN: n(`${k}_LT`), B_OUT: n(`${k}_L`) }} />
       <PESD2CAN name={`D_${k}`} connections={{ L1: n(`${k}_H`), L2: n(`${k}_L`), GND }} />
@@ -218,18 +239,21 @@ export const CanChannel = (p: { idx: number }) => {
 
 // ---------------------------------------------------------------- EEPROM
 /** M24C64 automotive I2C EEPROM at 0x50; write-protected unless MCU drives WC_N low. */
-export const Eeprom = () => (
-  <group name="EEPROM">
-    <M24C64
-      name="U_EE1"
-      connections={{ E0: GND, E1: GND, E2: GND, VSS: GND, VCC: V5, SDA: n("I2C_SDA"), SCL: n("I2C_SCL"), WC_N: n("EE_WC_N") }}
-    />
-    {C("C_EE1", "100nF", V5, GND, "0402", "GCM155R71C104KA55D")}
-    {R("R_SDA", "4.7k", n("I2C_SDA"), V5)}
-    {R("R_SCL", "4.7k", n("I2C_SCL"), V5)}
-    {R("R_WC", "10k", n("EE_WC_N"), V5)}
-  </group>
-)
+export const Eeprom = (p: { vcc?: string } = {}) => {
+  const vcc = p.vcc ?? V5
+  return (
+    <group name="EEPROM">
+      <M24C64
+        name="U_EE1"
+        connections={{ E0: GND, E1: GND, E2: GND, VSS: GND, VCC: vcc, SDA: n("I2C_SDA"), SCL: n("I2C_SCL"), WC_N: n("EE_WC_N") }}
+      />
+      {C("C_EE1", "100nF", vcc, GND, "0402", "GCM155R71C104KA55D")}
+      {R("R_SDA", "4.7k", n("I2C_SDA"), vcc)}
+      {R("R_SCL", "4.7k", n("I2C_SCL"), vcc)}
+      {R("R_WC", "10k", n("EE_WC_N"), vcc)}
+    </group>
+  )
+}
 
 // --------------------------------------------------- universal input channel
 /**
@@ -245,23 +269,25 @@ export const Eeprom = () => (
  *
  * Default (reset / MCU dead): FET off -> high-impedance voltage input.
  */
-export const InputChannel = (p: { i: number; adc0: string; adc1: string; mode: string }) => {
+export const InputChannel = (p: { i: number; adc0: string; adc1: string; mode: string; r2?: [string, string]; clamp?: string }) => {
   const k = `IN${p.i}`
   const IN = n(k)
+  const [r2, r2mpn] = p.r2 ?? ["20k", "ERA-3ARB203V"]
+  const clamp = p.clamp ?? V5A
   return (
     <group name={`CH_${k}`}>
       <diode name={`D_${k}_TVS`} footprint="smb" manufacturerPartNumber="SMBJ36CAQ-13-F" connections={{ anode: GND, cathode: IN }} />
       {R(`R_${k}_PD`, "10k", IN, GND, "1206", "CRCW120610K0FKEAHP")}
       {/* primary path -> ADC0 */}
       {R(`R_${k}_A1`, "120k", IN, p.adc0, "0603", "ERA-3ARB124V")}
-      {R(`R_${k}_A2`, "20k", p.adc0, GND, "0603", "ERA-3ARB203V")}
+      {R(`R_${k}_A2`, r2, p.adc0, GND, "0603", r2mpn)}
       {C(`C_${k}_A`, "10nF", p.adc0, GND, "0603", "GCM188R71H103KA37D")}
-      <BAT54S name={`D_${k}_A`} connections={{ A1: GND, K2: V5A, MID: p.adc0 }} />
+      <BAT54S name={`D_${k}_A`} connections={{ A1: GND, K2: clamp, MID: p.adc0 }} />
       {/* independent monitor path -> ADC1 */}
       {R(`R_${k}_B1`, "120k", IN, p.adc1, "0603", "ERA-3ARB124V")}
-      {R(`R_${k}_B2`, "20k", p.adc1, GND, "0603", "ERA-3ARB203V")}
+      {R(`R_${k}_B2`, r2, p.adc1, GND, "0603", r2mpn)}
       {C(`C_${k}_B`, "10nF", p.adc1, GND, "0603", "GCM188R71H103KA37D")}
-      <BAT54S name={`D_${k}_B`} connections={{ A1: GND, K2: V5A, MID: p.adc1 }} />
+      <BAT54S name={`D_${k}_B`} connections={{ A1: GND, K2: clamp, MID: p.adc1 }} />
       {/* switchable 4-20 mA burden with hardware current limit */}
       {R(`R_${k}_SH`, "237", IN, n(`${k}_D`), "1206", "TNPW1206237RBEEA")}
       <mosfet
@@ -288,35 +314,30 @@ export const InputChannel = (p: { i: number; adc0: string; adc1: string; mode: s
 }
 
 // ---------------------------------------------------- MCU pin assignment
-/** ADC0_SE0..31 and ADC1_SE0..31 pads on S32K148 LQFP-144 (non-interleaved). */
-export const ADC0_PINS = [
-  "PTA0", "PTA1", "PTA6", "PTA7", "PTB0", "PTB1", "PTB2", "PTB3", "PTC0", "PTC1", "PTC2", "PTC3", "PTC14", "PTC15", "PTC16", "PTC17",
-  "PTB18", "PTB20", "PTB21", "PTB22", "PTB23", "PTB25", "PTB27", "PTB28", "PTB29", "PTC19", "PTC23", "PTC27", "PTC28", "PTC29", "PTC30", "PTC31",
-]
-export const ADC1_PINS = [
-  "PTA2", "PTA3", "PTD2", "PTD3", "PTC6", "PTC7", "PTD4", "PTB12", "PTB13", "PTB14", "PTE2", "PTE6", "PTA15", "PTA16", "PTB15", "PTB16",
-  "PTD18", "PTD19", "PTD22", "PTD23", "PTD24", "PTD27", "PTD28", "PTD29", "PTD30", "PTE19", "PTE20", "PTE21", "PTE22", "PTE23", "PTE24", "PTE25",
-]
-/** Plain GPIOs used to switch each channel's 4-20 mA burden. */
-export const MODE_PINS = [
-  "PTE16", "PTE15", "PTD1", "PTD0", "PTE11", "PTE10", "PTE13", "PTA25", "PTA26", "PTE14", "PTA27", "PTE12", "PTA28", "PTD17", "PTA29", "PTA30",
-  "PTA31", "PTD14", "PTD13", "PTD5", "PTD12", "PTD11", "PTD10", "PTC13", "PTC12", "PTC11", "PTC10", "PTC9", "PTC8", "PTE7", "PTB11", "PTB10",
-]
-
-/** Inputs 1..count + their MCU pin connections. */
-export const InputBank = (count: number) => {
-  const pins: Record<string, string> = {}
+/**
+ * Inputs 1..count + their MCU pin connections. `pins` comes from
+ * lib/generated/slave-pins.ts (ADC channel per input, checked against NXP
+ * pinctrl data). Without `pins` the ADC nets are left for external ADCs.
+ */
+export const InputBank = (
+  count: number,
+  pins?: Pick<SlavePins, "adc0" | "adc1" | "mode">,
+  opts?: { r2?: [string, string]; clamp?: string },
+) => {
+  const map: Record<string, string> = {}
   const blocks = []
   for (let i = 1; i <= count; i++) {
     const adc0 = n(`IN${i}_ADC0`)
     const adc1 = n(`IN${i}_ADC1`)
     const mode = n(`IN${i}_MODE`)
-    pins[ADC0_PINS[i - 1]] = adc0
-    pins[ADC1_PINS[i - 1]] = adc1
-    pins[MODE_PINS[i - 1]] = mode
-    blocks.push(<InputChannel key={i} i={i} adc0={adc0} adc1={adc1} mode={mode} />)
+    if (pins) {
+      map[pins.adc0[i - 1]] = adc0
+      map[pins.adc1[i - 1]] = adc1
+      map[pins.mode[i - 1]] = mode
+    }
+    blocks.push(<InputChannel key={i} i={i} adc0={adc0} adc1={adc1} mode={mode} r2={opts?.r2} clamp={opts?.clamp} />)
   }
-  return { pins, blocks }
+  return { pins: map, blocks }
 }
 
 /** One 16-pin I/O header per 8 channels: pin 2k-1 = INk, pin 2k = GND. */
@@ -361,6 +382,102 @@ export const InputSheets = (count: number, blocks: React.ReactElement[]) => {
     )
   }
   return sheets
+}
+
+// ------------------------------------------------------- high-side outputs
+/**
+ * Output power feed: separate KL30_OUT pins on the output connector, so load
+ * current never flows through the module's logic supply path. Ceramic only
+ * (BTS72220 ReverSave tolerates reverse battery; a polarised cap would not).
+ */
+export const OutputFeed = () => (
+  <group name="KL30_OUT_IN">
+    <diode name="D_TVS_OUT" footprint="smc" manufacturerPartNumber="SMCJ33CAQ-13-F" connections={{ anode: GND, cathode: n("KL30_OUT") }} />
+    {C("C_KO1", "2.2uF", n("KL30_OUT"), GND, "1210", "GCM32DC72A225KE02L")}
+    {C("C_KO2", "2.2uF", n("KL30_OUT"), GND, "1210", "GCM32DC72A225KE02L")}
+    {C("C_KO3", "100nF", n("KL30_OUT"), GND, "0603", "GCM188R72A104KA64D")}
+  </group>
+)
+
+/**
+ * One BTS72220-4ESA (4 x 220 mOhm smart high-side switch). SPI control and
+ * diagnosis (open load, overload, over-temperature, latch-off). LHI (limp home)
+ * and IN0..3 are held low, so every output is OFF unless firmware keeps
+ * commanding it over SPI: the safe state is "de-energised". IS (multiplexed
+ * current sense) goes to a spare MCU ADC where the MCU has one, otherwise to a
+ * test point (diagnosis then relies on the SPI status registers).
+ */
+export const OutputChip = (p: { c: number; isAdc: boolean }) => {
+  const id = p.c + 1
+  const out = (ch: number) => n(`DO${p.c * 4 + ch + 1}`)
+  const IS = n(`HSD${id}_IS`)
+  return (
+    <group name={`HSD_${id}`}>
+      <BTS72220
+        name={`U_HSD${id}`}
+        connections={{
+          GND, VDD: V5, VS: n("KL30_OUT"), SO: n("HSD_MISO"), SI: n("HSD_MOSI"), SCLK: n("HSD_SCK"), CSN: n(`HSD${id}_CS_N`),
+          LHI: n(`HSD${id}_LHI`), IN0: n(`HSD${id}_IN`), IN1: n(`HSD${id}_IN`), IN2: n(`HSD${id}_IN`), IN3: n(`HSD${id}_IN`), IS,
+          OUT0_A: out(0), OUT0_B: out(0), OUT0_C: out(0), OUT0_D: out(0), OUT1_A: out(1), OUT1_B: out(1),
+          OUT2_A: out(2), OUT2_B: out(2), OUT3_A: out(3), OUT3_B: out(3), OUT3_C: out(3), OUT3_D: out(3),
+        }}
+      />
+      {C(`C_HSD${id}_VDD`, "100nF", V5, GND, "0402", "GCM155R71C104KA55D")}
+      {C(`C_HSD${id}_VS`, "100nF", n("KL30_OUT"), GND, "0603", "GCM188R72A104KA64D")}
+      {R(`R_HSD${id}_LHI`, "10k", n(`HSD${id}_LHI`), GND)}
+      {R(`R_HSD${id}_IN`, "10k", n(`HSD${id}_IN`), GND)}
+      {R(`R_HSD${id}_CS`, "10k", n(`HSD${id}_CS_N`), V5)}
+      {R(`R_HSD${id}_IS`, "1.2k", IS, GND, "0603", "ERA-3ARB122V")}
+      {p.isAdc && R(`R_HSD${id}_ISF`, "1k", IS, n(`HSD${id}_IS_ADC`))}
+      {p.isAdc && C(`C_HSD${id}_ISF`, "10nF", n(`HSD${id}_IS_ADC`), GND, "0603", "GCM188R71H103KA37D")}
+      {[0, 1, 2, 3].map((ch) => C(`C_DO${p.c * 4 + ch + 1}`, "10nF", out(ch), GND, "0603", "GCM188R72A103KA37D"))}
+    </group>
+  )
+}
+
+/**
+ * Outputs for a slave: count/4 switch chips on a shared LPSPI0 bus with one
+ * chip select each, plus one output connector per 8 outputs (4 on the 8-I/O).
+ * Returns the MCU pin map and one A4 schematic sheet per switch chip.
+ */
+export const OutputBank = (count: number, sp: SlavePins) => {
+  const chips = count / 4
+  const map: Record<string, string> = {
+    [sp.fixed.SPI_SCK]: n("HSD_SCK"), [sp.fixed.SPI_SOUT]: n("HSD_MOSI"), [sp.fixed.SPI_SIN]: n("HSD_MISO"),
+    [sp.fixed.SPI_PCS0]: n("HSD1_CS_N"),
+  }
+  for (let c = 1; c < chips; c++) map[sp.cs[c - 1]] = n(`HSD${c + 1}_CS_N`)
+  sp.isPins.forEach((pin, c) => (map[pin] = n(`HSD${c + 1}_IS_ADC`)))
+  const perConn = Math.min(8, count)
+  const connectors = Array.from({ length: count / perConn }, (_, h) => {
+    const labels: string[] = []
+    const conn: Record<string, string> = { KL30_OUT_A: n("KL30_OUT"), KL30_OUT_B: n("KL30_OUT"), KL31_A: GND, KL31_B: GND }
+    for (let j = 1; j <= perConn; j++) {
+      const o = h * perConn + j
+      labels.push(`DO${o}`)
+      conn[`DO${o}`] = n(`DO${o}`)
+    }
+    labels.push("KL30_OUT_A", "KL30_OUT_B", "KL31_A", "KL31_B")
+    return (
+      <Header
+        name={`J_OUT${h + 1}`}
+        mpn={`Molex MX150 ${labels.length}-pos sealed PCB header (0194xx-series) — select MPN`}
+        labels={labels}
+        connections={conn}
+      />
+    )
+  })
+  const chipsPerConn = perConn / 4
+  const sheets = Array.from({ length: chips }, (_, c) => (
+    <Fragment key={c}>
+      <schematicsheet name={`Outputs ${c * 4 + 1}-${c * 4 + 4}`}>
+        {c === 0 && <OutputFeed />}
+        {c % chipsPerConn === 0 ? connectors[c / chipsPerConn] : null}
+        <OutputChip c={c} isAdc={c < sp.isPins.length} />
+      </schematicsheet>
+    </Fragment>
+  ))
+  return { pins: map, sheets }
 }
 
 export { Header }
