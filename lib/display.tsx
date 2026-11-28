@@ -148,12 +148,12 @@ export const DisplayModule = ({ size, touch }: { size: PanelSize; touch: boolean
         <Supervisor />
       </schematicsheet>
 
-      <schematicsheet name="Power 3V3 & Backlight Supply">
+      <schematicsheet name="Power 3V3 & Backlight Supply" sheetSize="ANSI_B">
         <Buck id="3V3" vout="3V3" out={V33} pg={n("PG_3V3")} />
         <Buck id="5VBL" vout="5V" out={n("V5_BL")} pg={n("PG_5VBL")} />
       </schematicsheet>
 
-      <schematicsheet name="MCU">
+      <schematicsheet name="MCU" sheetSize="ANSI_B">
         <McuCore
           kind="S32K148"
           fixed={K148_FIXED}
@@ -189,7 +189,7 @@ export const DisplayModule = ({ size, touch }: { size: PanelSize; touch: boolean
         />
       </schematicsheet>
 
-      <schematicsheet name="Graphics">
+      <schematicsheet name="Graphics" sheetSize="ANSI_B">
         {/* S32K148 runs at 5 V, BT817 I/O at 3.3 V: dividers 5->3.3 V, buffers 3.3->5 V */}
         <group name="SPI_LEVEL">
           {["SCK", "MOSI", "CS_N", "PD_N"].map((s) => (
