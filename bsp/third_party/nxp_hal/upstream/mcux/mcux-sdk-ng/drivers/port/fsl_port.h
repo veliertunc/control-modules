@@ -342,20 +342,6 @@ static inline void PORT_SetPortVoltageRange(PORT_Type *base, port_voltage_range_
  *         PORTC_CONFIG[RANGE] does not take effect.
  *
  * @param base PORT peripheral base pointer
- * @param range port voltage range
- */
- static inline void PORT_SelectPortVoltageRange(PORT_Type *base, port_voltage_range_t range)
-{
-    PORT_SetPortVoltageRange(base, range);
-}
-
-/*!
- * @brief Get PORT version information.
- *
- * @note : PORTA_CONFIG[RANGE] controls the voltage ranges of Port A, B, and C. Read or write PORTB_CONFIG[RANGE] and
- *         PORTC_CONFIG[RANGE] does not take effect.
- *
- * @param base PORT peripheral base pointer
  * @param range pointer to the port voltage range
  */
 static inline void PORT_GetPortVoltageRange(PORT_Type *base, port_voltage_range_t *range)
