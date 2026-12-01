@@ -330,9 +330,40 @@ static inline void PORT_GetVersionInfo(PORT_Type *base, port_version_info_t *inf
  * @param base PORT peripheral base pointer
  * @param range port voltage range
  */
-static inline void PORT_SecletPortVoltageRange(PORT_Type *base, port_voltage_range_t range)
+static inline void PORT_SetPortVoltageRange(PORT_Type *base, port_voltage_range_t range)
 {
     base->CONFIG = (uint32_t)range;
+}
+
+/*!
+ * @brief Get PORT version information.
+ *
+ * @note : PORTA_CONFIG[RANGE] controls the voltage ranges of Port A, B, and C. Read or write PORTB_CONFIG[RANGE] and
+ *         PORTC_CONFIG[RANGE] does not take effect.
+ *
+ * @param base PORT peripheral base pointer
+ * @param range port voltage range
+ */
+ static inline void PORT_SelectPortVoltageRange(PORT_Type *base, port_voltage_range_t range)
+{
+    PORT_SetPortVoltageRange(base, range);
+}
+
+/*!
+ * @brief Get PORT version information.
+ *
+ * @note : PORTA_CONFIG[RANGE] controls the voltage ranges of Port A, B, and C. Read or write PORTB_CONFIG[RANGE] and
+ *         PORTC_CONFIG[RANGE] does not take effect.
+ *
+ * @param base PORT peripheral base pointer
+ * @param range pointer to the port voltage range
+ */
+static inline void PORT_GetPortVoltageRange(PORT_Type *base, port_voltage_range_t *range)
+{
+    if (range != NULL)
+    {
+        *range = (port_voltage_range_t)(base->CONFIG);
+    }
 }
 #endif /* FSL_FEATURE_PORT_SUPPORT_DIFFERENT_VOLTAGE_RANGE */
 
