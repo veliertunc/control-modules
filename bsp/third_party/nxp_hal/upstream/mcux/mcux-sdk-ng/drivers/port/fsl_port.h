@@ -354,34 +354,6 @@ static inline void PORT_GetPortVoltageRange(PORT_Type *base, port_voltage_range_
 #endif /* FSL_FEATURE_PORT_SUPPORT_DIFFERENT_VOLTAGE_RANGE */
 
 /*!
- * @brief Sets the port PCR register.
- *
- * This is an example to define an input pin or output pin PCR configuration.
- * @code
- * Define a digital input pin PCR configuration
- * port_pin_config_t config = {
- *      kPORT_PullUp,
- *      kPORT_FastSlewRate,
- *      kPORT_PassiveFilterDisable,
- *      kPORT_OpenDrainDisable,
- *      kPORT_LowDriveStrength,
- *      kPORT_MuxAsGpio,
- *      kPORT_UnLockRegister,
- * };
- * @endcode
- *
- * @param base   PORT peripheral base pointer.
- * @param pin    PORT pin number.
- * @param config PORT PCR register configuration structure.
- */
-static inline void PORT_SetPinConfig(PORT_Type *base, uint32_t pin, const port_pin_config_t *config)
-{
-    assert(NULL != config);
-    uint32_t addr                = (uint32_t)&base->PCR[pin];
-    *(volatile uint16_t *)(addr) = *((const uint16_t *)(const void *)config);
-}
-
-/*!
  * @brief Sets the port PCR register for multiple pins.
  *
  * This is an example to define input pins or output pins PCR configuration.
@@ -403,17 +375,18 @@ static inline void PORT_SetPinConfig(PORT_Type *base, uint32_t pin, const port_p
  * @param mask   PORT pin number macro.
  * @param config PORT PCR register configuration structure.
  */
-static inline void PORT_SetMultiplePinsConfig(PORT_Type *base, uint32_t mask, const port_pin_config_t *config)
+static inline void PORT_SetPinConfig(PORT_Type *base, uint32_t mask = 0xFFFFFFFFu, const port_pin_config_t *config)
 {
-    assert(NULL != config);
+    assert(base != NULL);
+    assert(config != NULL);
 
-    uint16_t pcrl = *((const uint16_t *)(const void *)config);
+    volatile uint16_t pcrl = *((volatile uint16_t *)config);
 
-    if (0U != (mask & 0xffffU))
+    if ((mask & 0xffffU) != 0U)
     {
         base->GPCLR = ((mask & 0xffffU) << 16) | pcrl;
     }
-    if (0U != (mask >> 16))
+    if ((mask >> 16) != 0U)
     {
         base->GPCHR = (mask & 0xffff0000U) | pcrl;
     }
